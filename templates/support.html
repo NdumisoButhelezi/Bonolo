@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:860px;width:100%;margin:0 auto">
+
+  <!-- ── Anonymous Request Assistance ── -->
+  <div class="card" style="margin-bottom:24px">
+    <h2>🆘 Request Assistance Anonymously</h2>
+    <p style="color:#666;margin-bottom:16px">
+      Your identity is <strong>never stored</strong> with this request. A counsellor will attend to it confidentially.
+    </p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div style="flex:1;min-width:160px">
+        <label>Category</label>
+        <select id="anon-category" style="width:100%">
+          <option value="general">General</option>
+          <option value="mental_health">Mental Health</option>
+          <option value="academic">Academic Pressure</option>
+          <option value="financial">Financial</option>
+          <option value="social">Social / Relationships</option>
+          <option value="safety">Safety Concern</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Urgency</label>
+        <select id="anon-urgency" style="width:100%">
+          <option value="normal">Normal</option>
+          <option value="low">Low</option>
+          <option value="high">High</option>
+          <option value="crisis">Crisis — need immediate help</option>
+        </select>
+      </div>
+    </div>
+    <label>Your message</label>
+    <textarea id="anon-message" rows="5" placeholder="Describe what you need help with. No names or identifiers needed." style="width:100%;box-sizing:border-box"></textarea>
+    <div id="anon-char" style="text-align:right;font-size:.78em;color:#aaa">0 / 2000</div>
+    <button id="btn-anon-submit" class="btn" style="margin-top:8px">Send Anonymous Request</button>
+    <div id="anon-msg" class="msg" style="margin-top:8px"></div>
+  </div>
+
+  <!-- ── Peer Support Community ── -->
+  <div class="card">
+    <h2>🤝 Peer Support Community</h2>
+    <p style="color:#666;margin-bottom:16px">
+      Share experiences and support each other. You can post anonymously or with a display name.
+    </p>
+
+    <!-- New post form -->
+    <details open style="margin-bottom:20px;border:1px solid #e0e0e0;border-radius:8px;padding:16px">
+      <summary style="cursor:pointer;font-weight:700;color:#764ba2">＋ Share with the Community</summary>
+      <div style="margin-top:12px">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <div style="flex:1;min-width:160px">
+            <label>Topic</label>
+            <select id="post-category" style="width:100%">
+              <option value="general">General</option>
+              <option value="stress">Stress & Anxiety</option>
+              <option value="academic">Academic</option>
+              <option value="self_care">Self-Care Tips</option>
+              <option value="motivation">Motivation</option>
+              <option value="crisis_support">In Crisis — need support</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:160px">
+            <label>Display name</label>
+            <input type="text" id="post-display-name" placeholder="Anonymous" maxlength="40" style="width:100%;box-sizing:border-box" />
+          </div>
+        </div>
+        <label>Your post</label>
+        <textarea id="post-content" rows="4" placeholder="Share your thoughts, experience or request support…" style="width:100%;box-sizing:border-box" maxlength="1000"></textarea>
+        <div style="display:flex;align-items:center;gap:16px;margin-top:8px">
+          <label style="margin:0;display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="post-anon" /> Post completely anonymously (hide display name)
+          </label>
+          <button id="btn-post-submit" class="btn" style="margin:0">Post</button>
+        </div>
+        <div id="post-msg" class="msg" style="margin-top:8px"></div>
+      </div>
+    </details>
+
+    <!-- Filter bar -->
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <label style="margin:0">Filter:</label>
+      <select id="posts-filter" style="width:auto">
+        <option value="">All Topics</option>
+        <option value="general">General</option>
+        <option value="stress">Stress & Anxiety</option>
+        <option value="academic">Academic</option>
+        <option value="self_care">Self-Care Tips</option>
+        <option value="motivation">Motivation</option>
+        <option value="crisis_support">In Crisis</option>
+      </select>
+      <button id="btn-refresh-posts" class="btn btn-outline" style="padding:6px 14px">↻ Refresh</button>
+    </div>
+
+    <div id="posts-loading" style="color:#888">Loading posts…</div>
+    <div id="posts-list"></div>
+    <p id="posts-empty" style="display:none;color:#888">No posts yet. Be the first to share!</p>
+  </div>
+
+</div>
+{% endblock %}

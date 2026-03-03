@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:740px;width:100%">
+  <h2>🔔 Wellness Reminders</h2>
+  <p style="color:#666;margin-bottom:20px">
+    Set reminders to check in on your wellness, log your mood, or attend a session.
+    One-time or recurring reminders both supported.
+  </p>
+
+  <!-- Notification bell banner (populated by JS) -->
+  <div id="due-reminders-banner" style="display:none;background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:12px 16px;margin-bottom:18px">
+    <strong>⏰ Upcoming (within 24 h):</strong>
+    <ul id="due-reminders-list" style="margin:6px 0 0;padding-left:18px"></ul>
+  </div>
+
+  <!-- Add reminder form -->
+  <details open style="border:1px solid #e0e0e0;border-radius:8px;padding:16px;margin-bottom:20px">
+    <summary style="cursor:pointer;font-weight:700;color:#764ba2">＋ Add New Reminder</summary>
+    <div style="margin-top:12px">
+      <label>Title <span style="color:#e74c3c">*</span></label>
+      <input type="text" id="rem-title" placeholder="e.g. Log daily mood" style="width:100%;box-sizing:border-box" maxlength="100" />
+
+      <label style="margin-top:10px">Message (optional)</label>
+      <input type="text" id="rem-body" placeholder="e.g. Take 2 minutes to check in on how you're feeling." style="width:100%;box-sizing:border-box" maxlength="300" />
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <div style="flex:2;min-width:200px">
+          <label>Date &amp; Time <span style="color:#e74c3c">*</span></label>
+          <input type="datetime-local" id="rem-datetime" style="width:100%;box-sizing:border-box" />
+        </div>
+        <div style="flex:1;min-width:160px">
+          <label>Repeat every (days)</label>
+          <input type="number" id="rem-recur" min="1" max="365" placeholder="Leave blank for one-time" style="width:100%;box-sizing:border-box" />
+        </div>
+      </div>
+
+      <button id="btn-add-reminder" class="btn" style="margin-top:14px">Set Reminder</button>
+      <div id="rem-msg" class="msg" style="margin-top:8px"></div>
+    </div>
+  </details>
+
+  <!-- Existing reminders -->
+  <h3 style="margin-top:0">Your Reminders</h3>
+  <div id="rem-loading" style="color:#888">Loading…</div>
+  <div id="rem-list"></div>
+  <p id="rem-empty" style="display:none;color:#888">No reminders set yet.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:1000px;width:100%;margin:0 auto">
+
+  <!-- ── Urgent Flags panel ── -->
+  <div class="card" style="margin-bottom:24px">
+    <h2>🚨 Urgent Student Flags</h2>
+    <p style="color:#666;margin-bottom:12px">Students requiring immediate counsellor attention.</p>
+    <div id="flags-loading" style="color:#888">Loading…</div>
+    <div id="flags-wrap" style="display:none;overflow-x:auto">
+      <table class="data-table">
+        <thead>
+          <tr><th>Student</th><th>Reason</th><th>Flagged At</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="flags-body"></tbody>
+      </table>
+    </div>
+    <p id="flags-empty" style="display:none;color:#888">No active flags.</p>
+  </div>
+
+  <!-- ── Student List ── -->
+  <div class="card">
+    <h2>👩‍🎓 Student Wellness Overview</h2>
+    <p style="color:#666;margin-bottom:12px">
+      Click a student to view their wellness logs, book a session outcome, or flag for urgent attention.<br>
+      <em>Wellness data only shown for students who have given consent.</em>
+    </p>
+
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <input type="text" id="student-search" placeholder="Search by name, email or student #…" style="flex:1;min-width:220px;box-sizing:border-box" />
+      <button id="btn-refresh-students" class="btn btn-outline" style="padding:6px 16px">↻ Refresh</button>
+    </div>
+
+    <div id="students-loading" style="color:#888">Loading…</div>
+    <div id="students-wrap" style="display:none;overflow-x:auto">
+      <table class="data-table">
+        <thead>
+          <tr><th>Name</th><th>Student #</th><th>Email</th><th>Consent</th><th>Appointments</th><th>Active Flags</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="students-body"></tbody>
+      </table>
+    </div>
+    <p id="students-empty" style="display:none;color:#888">No students found.</p>
+  </div>
+
+  <!-- ── Student Wellness Detail (slide-in panel) ── -->
+  <div id="wellness-detail" style="display:none;position:fixed;top:0;right:0;width:min(520px,100vw);height:100vh;background:white;box-shadow:-4px 0 24px rgba(0,0,0,.18);z-index:500;overflow-y:auto;padding:24px;box-sizing:border-box">
+    <button id="btn-close-detail" style="float:right;background:none;border:none;font-size:1.4em;cursor:pointer;color:#999">✕</button>
+    <h3 id="detail-student-name" style="margin-top:0"></h3>
+    <p id="detail-student-info" style="font-size:.85em;color:#666;margin-top:4px"></p>
+
+    <!-- Flag form -->
+    <details style="margin-bottom:16px;border:1px solid #fde0e0;border-radius:8px;padding:12px">
+      <summary style="cursor:pointer;font-weight:700;color:#e74c3c">⚠️ Flag for Urgent Attention</summary>
+      <div style="margin-top:10px">
+        <label>Reason</label>
+        <input type="text" id="flag-reason" placeholder="Brief description of concern" style="width:100%;box-sizing:border-box" maxlength="300" />
+        <button id="btn-flag-student" class="btn" style="margin-top:8px;background:#e74c3c">Flag Student</button>
+        <div id="flag-msg" class="msg" style="margin-top:6px"></div>
+      </div>
+    </details>
+
+    <!-- Session outcome form -->
+    <details style="margin-bottom:16px;border:1px solid #d0f0d0;border-radius:8px;padding:12px">
+      <summary style="cursor:pointer;font-weight:700;color:#27ae60">📝 Record Session Outcome</summary>
+      <div style="margin-top:10px">
+        <label>Appointment</label>
+        <select id="outcome-appt-select" style="width:100%;box-sizing:border-box">
+          <option value="">— select appointment —</option>
+        </select>
+        <label style="margin-top:8px">Session summary</label>
+        <textarea id="outcome-summary" rows="3" placeholder="What was discussed and addressed…" style="width:100%;box-sizing:border-box"></textarea>
+        <label style="margin-top:8px">Goals / action steps</label>
+        <textarea id="outcome-goals" rows="2" placeholder="Goals set for the student…" style="width:100%;box-sizing:border-box"></textarea>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <div style="flex:1;min-width:160px">
+            <label>Follow-up date (optional)</label>
+            <input type="datetime-local" id="outcome-followup" style="width:100%;box-sizing:border-box" />
+          </div>
+          <div style="flex:1;min-width:160px">
+            <label>Next session type</label>
+            <select id="outcome-session-type" style="width:100%;box-sizing:border-box">
+              <option value="one_time">One-time</option>
+              <option value="recurring">Recurring</option>
+            </select>
+          </div>
+        </div>
+        <div id="outcome-recur-wrap" style="display:none;margin-top:8px">
+          <label>Repeat every (days)</label>
+          <input type="number" id="outcome-recur-days" min="1" max="365" placeholder="e.g. 7 for weekly" style="width:100%;box-sizing:border-box" />
+        </div>
+        <button id="btn-save-outcome" class="btn" style="margin-top:10px">Save Outcome</button>
+        <div id="outcome-msg" class="msg" style="margin-top:6px"></div>
+      </div>
+    </details>
+
+    <!-- Wellness logs -->
+    <h4 style="margin-bottom:8px">Mood History (last 14)</h4>
+    <div id="detail-mood-chart" class="mood-chart" style="margin-bottom:12px"></div>
+    <div id="detail-mood-empty" style="display:none;color:#888;font-size:.85em">No mood entries yet.</div>
+
+    <h4 style="margin-bottom:8px">Survey History</h4>
+    <table class="data-table" id="detail-survey-table" style="display:none;font-size:.85em">
+      <thead><tr><th>Date</th><th>Type</th><th>Score</th><th>Level</th></tr></thead>
+      <tbody id="detail-survey-body"></tbody>
+    </table>
+    <p id="detail-survey-empty" style="display:none;color:#888;font-size:.85em">No surveys yet.</p>
+
+    <h4 style="margin-bottom:8px">Flags</h4>
+    <div id="detail-flags-list"></div>
+    <p id="detail-flags-empty" style="display:none;color:#888;font-size:.85em">No flags.</p>
+  </div>
+  <div id="detail-overlay" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.35);z-index:499"></div>
+
+</div>
+{% endblock %}

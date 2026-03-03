@@ -8,6 +8,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   const navMydata       = document.getElementById('nav-mydata');
   const navWellness     = document.getElementById('nav-wellness');
   const navAppointments = document.getElementById('nav-appointments');
+  const navSupport      = document.getElementById('nav-support');
+  const navReminders    = document.getElementById('nav-reminders');
   const navRegister     = document.getElementById('nav-register');
   const navLogin        = document.getElementById('nav-login');
 
@@ -32,6 +34,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       const isStudent = (u.role === 'student');
       if (navWellness)     navWellness.style.display     = (isStudent && u.consent_given === 1) ? 'inline-block' : 'none';
       if (navAppointments) navAppointments.style.display = isStudent ? 'inline-block' : 'none';
+      if (navSupport)      navSupport.style.display      = isStudent ? 'inline-block' : 'none';
+      if (navReminders)    navReminders.style.display    = isStudent ? 'inline-block' : 'none';
       if (navRegister)     navRegister.style.display     = 'none';
       if (navLogin)        navLogin.style.display        = 'none';
     } else {
@@ -41,6 +45,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       if (navAdmin)        navAdmin.style.display        = 'none';
       if (navWellness)     navWellness.style.display     = 'none';
       if (navAppointments) navAppointments.style.display = 'none';
+      if (navSupport)      navSupport.style.display      = 'none';
+      if (navReminders)    navReminders.style.display    = 'none';
       if (navRegister)     navRegister.style.display     = 'inline-block';
       if (navLogin)        navLogin.style.display        = 'inline-block';
     }
@@ -762,6 +768,546 @@ document.addEventListener('DOMContentLoaded', async function () {
         } catch { showMsg(slotMsg, 'Network error', 'error'); }
       });
     }
+  }
+
+  /* ── Support page (anonymous request + peer support) ── */
+  const anonMsgEl = document.getElementById('anon-message');
+  if (anonMsgEl) {
+    // Character counter
+    const charEl = document.getElementById('anon-char');
+    anonMsgEl.addEventListener('input', () => { if (charEl) charEl.textContent = `${anonMsgEl.value.length} / 2000`; });
+
+    // Anonymous request submit
+    document.getElementById('btn-anon-submit').addEventListener('click', async () => {
+      const msg      = document.getElementById('anon-msg');
+      const message  = anonMsgEl.value.trim();
+      const category = document.getElementById('anon-category').value;
+      const urgency  = document.getElementById('anon-urgency').value;
+      if (!message) { showMsg(msg, 'Please enter a message before submitting', 'error'); return; }
+      try {
+        const res  = await fetch('/api/anonymous-request', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({category, message, urgency})
+        });
+        const json = await res.json();
+        if (!res.ok) { showMsg(msg, json.error || 'Submission failed', 'error'); return; }
+        showMsg(msg, json.message, 'success');
+        anonMsgEl.value = ''; if (charEl) charEl.textContent = '0 / 2000';
+      } catch { showMsg(msg, 'Network error', 'error'); }
+    });
+
+    // Peer posts
+    const postsList = document.getElementById('posts-list');
+    const postsLoading = document.getElementById('posts-loading');
+    const postsEmpty   = document.getElementById('posts-empty');
+    const filterSel    = document.getElementById('posts-filter');
+    let   allPosts     = [];
+
+    async function loadPosts() {
+      postsLoading.style.display = 'block';
+      postsList.innerHTML = '';
+      if (postsEmpty) postsEmpty.style.display = 'none';
+      try {
+        const res = await fetch('/api/peer-posts');
+        allPosts  = await res.json();
+        postsLoading.style.display = 'none';
+        renderPosts();
+      } catch { postsLoading.textContent = 'Failed to load posts.'; }
+    }
+
+    function renderPosts() {
+      const filter = filterSel ? filterSel.value : '';
+      const toShow = filter ? allPosts.filter(p => p.category === filter) : allPosts;
+      postsList.innerHTML = '';
+      if (toShow.length === 0) { if (postsEmpty) postsEmpty.style.display = 'block'; return; }
+      if (postsEmpty) postsEmpty.style.display = 'none';
+      const catLabels = {general:'General',stress:'Stress & Anxiety',academic:'Academic',self_care:'Self-Care',motivation:'Motivation',crisis_support:'In Crisis'};
+      toShow.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'peer-post-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div>
+              <strong>${p.display_name}</strong>
+              <span class="badge" style="margin-left:8px;background:#764ba2;color:white;font-size:.72em">${catLabels[p.category]||p.category}</span>
+            </div>
+            <span style="font-size:.78em;color:#aaa">${new Date(p.posted_at).toLocaleDateString()}</span>
+          </div>
+          <p style="margin:0 0 10px;white-space:pre-wrap">${p.content.replace(/</g,'&lt;')}</p>
+          <div class="peer-replies" id="replies-${p.id}" style="display:none;margin:8px 0 8px 16px"></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-outline btn-toggle-replies" style="padding:4px 12px;font-size:.8em" data-id="${p.id}">💬 ${p.reply_count} ${p.reply_count===1?'reply':'replies'}</button>
+            <button class="btn btn-outline btn-add-reply" style="padding:4px 12px;font-size:.8em" data-id="${p.id}">Reply</button>
+          </div>
+          <div class="reply-form" id="reply-form-${p.id}" style="display:none;margin-top:8px">
+            <input type="text" placeholder="Display name (optional)" class="reply-name" maxlength="40" style="width:48%;margin-right:4px;box-sizing:border-box;padding:5px;border:1px solid #ccc;border-radius:4px;font-size:.84em" />
+            <textarea class="reply-content" rows="2" placeholder="Write a supportive reply…" style="width:100%;box-sizing:border-box;margin-top:6px;padding:6px;border:1px solid #ccc;border-radius:4px;font-size:.84em"></textarea>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+              <label style="margin:0;font-size:.8em;display:flex;align-items:center;gap:4px"><input type="checkbox" class="reply-anon" /> Post anonymously</label>
+              <button class="btn btn-submit-reply" style="padding:4px 12px;font-size:.82em" data-id="${p.id}">Send Reply</button>
+            </div>
+          </div>`;
+        postsList.appendChild(card);
+      });
+
+      // Toggle replies
+      postsList.querySelectorAll('.btn-toggle-replies').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id   = btn.dataset.id;
+          const wrap = document.getElementById(`replies-${id}`);
+          if (wrap.style.display === 'none') {
+            wrap.style.display = 'block';
+            wrap.innerHTML = '<em style="font-size:.82em;color:#aaa">Loading…</em>';
+            const res    = await fetch(`/api/peer-posts/${id}/replies`);
+            const replies = await res.json();
+            wrap.innerHTML = replies.length === 0 ? '<em style="font-size:.82em;color:#aaa">No replies yet.</em>' :
+              replies.map(r => `<div class="peer-reply"><strong>${r.display_name}</strong> <span style="font-size:.76em;color:#aaa">${new Date(r.posted_at).toLocaleString()}</span><p style="margin:2px 0">${r.content.replace(/</g,'&lt;')}</p></div>`).join('');
+          } else { wrap.style.display = 'none'; }
+        });
+      });
+
+      // Show/hide reply form
+      postsList.querySelectorAll('.btn-add-reply').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const form = document.getElementById(`reply-form-${btn.dataset.id}`);
+          form.style.display = form.style.display === 'none' ? 'block' : 'none';
+        });
+      });
+
+      // Submit reply
+      postsList.querySelectorAll('.btn-submit-reply').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id      = btn.dataset.id;
+          const form    = document.getElementById(`reply-form-${id}`);
+          const content = form.querySelector('.reply-content').value.trim();
+          const name    = form.querySelector('.reply-name').value.trim() || 'Peer';
+          const anon    = form.querySelector('.reply-anon').checked;
+          if (!content) { alert('Reply cannot be empty'); return; }
+          const res = await fetch(`/api/peer-posts/${id}/replies`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({content, display_name: name, post_anonymously: anon})
+          });
+          if (res.ok) { form.style.display = 'none'; form.querySelector('.reply-content').value = ''; loadPosts(); }
+          else { alert('Failed to post reply'); }
+        });
+      });
+    }
+
+    if (filterSel) filterSel.addEventListener('change', renderPosts);
+    document.getElementById('btn-refresh-posts').addEventListener('click', loadPosts);
+
+    // Post submit
+    document.getElementById('btn-post-submit').addEventListener('click', async () => {
+      const msg     = document.getElementById('post-msg');
+      const content = document.getElementById('post-content').value.trim();
+      const cat     = document.getElementById('post-category').value;
+      const name    = document.getElementById('post-display-name').value.trim() || 'Anonymous';
+      const anon    = document.getElementById('post-anon').checked;
+      if (!content) { showMsg(msg, 'Post content cannot be empty', 'error'); return; }
+      try {
+        const res  = await fetch('/api/peer-posts', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({content, category: cat, display_name: name, post_anonymously: anon})
+        });
+        const json = await res.json();
+        if (!res.ok) { showMsg(msg, json.error || 'Post failed', 'error'); return; }
+        showMsg(msg, json.message, 'success');
+        document.getElementById('post-content').value = '';
+        loadPosts();
+      } catch { showMsg(msg, 'Network error', 'error'); }
+    });
+
+    loadPosts();
+  }
+
+  /* ── Reminders page ── */
+  const remListEl = document.getElementById('rem-list');
+  if (remListEl) {
+    // Set min on datetime input
+    (function () {
+      const now = new Date();
+      const pad = n => String(n).padStart(2,'0');
+      const minVal = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const dt = document.getElementById('rem-datetime');
+      if (dt) dt.min = minVal;
+    })();
+
+    // Load due reminders banner
+    async function loadDueReminders() {
+      try {
+        const res  = await fetch('/api/reminders/due');
+        const due  = await res.json();
+        const banner = document.getElementById('due-reminders-banner');
+        const list   = document.getElementById('due-reminders-list');
+        if (due.length > 0 && banner && list) {
+          list.innerHTML = due.map(r => `<li><strong>${r.title}</strong>${r.body ? ' — ' + r.body : ''} <em style="color:#888;font-size:.85em">(${new Date(r.remind_at).toLocaleString()})</em></li>`).join('');
+          banner.style.display = 'block';
+        }
+      } catch {}
+    }
+    loadDueReminders();
+
+    // Load all reminders
+    async function loadReminders() {
+      const loading = document.getElementById('rem-loading');
+      const empty   = document.getElementById('rem-empty');
+      try {
+        const res  = await fetch('/api/reminders');
+        const rows = await res.json();
+        if (loading) loading.style.display = 'none';
+        remListEl.innerHTML = '';
+        if (rows.length === 0) { if (empty) empty.style.display = 'block'; return; }
+        if (empty) empty.style.display = 'none';
+        rows.forEach(r => {
+          const item = document.createElement('div');
+          item.className = 'reminder-item';
+          const recurText = r.recur_days ? `↻ every ${r.recur_days} day${r.recur_days>1?'s':''}` : 'One-time';
+          item.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <strong>${r.title}</strong>
+                ${r.student_name ? `<span style="margin-left:6px;font-size:.82em;color:#764ba2">→ ${r.student_name}</span>` : ''}
+                ${r.body ? `<p style="margin:3px 0;font-size:.85em;color:#666">${r.body}</p>` : ''}
+                <p style="margin:3px 0;font-size:.8em;color:#aaa">⏰ ${new Date(r.remind_at).toLocaleString()} &nbsp;·&nbsp; ${recurText}</p>
+              </div>
+              <button class="btn btn-outline btn-danger btn-delete-reminder" style="padding:4px 10px;font-size:.78em;white-space:nowrap" data-id="${r.id}">Delete</button>
+            </div>`;
+          remListEl.appendChild(item);
+        });
+        remListEl.querySelectorAll('.btn-delete-reminder').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Delete this reminder?')) return;
+            const res = await fetch(`/api/reminders/${btn.dataset.id}`, {method:'DELETE'});
+            if (res.ok) loadReminders();
+            else alert('Could not delete reminder');
+          });
+        });
+      } catch { if (loading) loading.textContent = 'Failed to load reminders.'; }
+    }
+    loadReminders();
+
+    // Add reminder
+    document.getElementById('btn-add-reminder').addEventListener('click', async () => {
+      const msg    = document.getElementById('rem-msg');
+      const title  = document.getElementById('rem-title').value.trim();
+      const body   = document.getElementById('rem-body').value.trim();
+      const dt     = document.getElementById('rem-datetime').value;
+      const recur  = document.getElementById('rem-recur').value;
+      if (!title) { showMsg(msg, 'Title is required', 'error'); return; }
+      if (!dt)    { showMsg(msg, 'Date and time are required', 'error'); return; }
+      if (new Date(dt) <= new Date()) { showMsg(msg, 'Reminder must be in the future', 'error'); return; }
+      try {
+        const res  = await fetch('/api/reminders', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({title, body, remind_at: dt.replace('T',' '), recur_days: recur ? parseInt(recur) : null})
+        });
+        const json = await res.json();
+        if (!res.ok) { showMsg(msg, json.error || 'Failed', 'error'); return; }
+        showMsg(msg, json.message, 'success');
+        document.getElementById('rem-title').value = '';
+        document.getElementById('rem-body').value  = '';
+        document.getElementById('rem-datetime').value = '';
+        document.getElementById('rem-recur').value = '';
+        loadReminders();
+      } catch { showMsg(msg, 'Network error', 'error'); }
+    });
+  }
+
+  /* ── Counsellor students page ── */
+  const studentsBody = document.getElementById('students-body');
+  if (studentsBody) {
+    let allStudents = [];
+    let activeStudentId = null;
+
+    // Urgent flags
+    async function loadFlags() {
+      const loading = document.getElementById('flags-loading');
+      const wrap    = document.getElementById('flags-wrap');
+      const tbody   = document.getElementById('flags-body');
+      const empty   = document.getElementById('flags-empty');
+      try {
+        const res   = await fetch('/api/urgent-flags');
+        const flags = await res.json();
+        if (loading) loading.style.display = 'none';
+        const active = flags.filter(f => !f.resolved);
+        if (active.length === 0) { if (empty) empty.style.display = 'block'; return; }
+        if (wrap) wrap.style.display = 'block';
+        tbody.innerHTML = '';
+        active.forEach(f => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${f.student_name}<br><small>${f.student_number||''}</small></td>
+            <td>${f.reason}</td>
+            <td>${new Date(f.flagged_at).toLocaleString()}</td>
+            <td><span class="badge badge-urgency-crisis">Active</span></td>
+            <td><button class="btn btn-outline btn-resolve-flag" style="padding:4px 10px;font-size:.8em" data-id="${f.id}">Resolve</button></td>`;
+          tbody.appendChild(tr);
+        });
+        tbody.querySelectorAll('.btn-resolve-flag').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const res = await fetch(`/api/urgent-flags/${btn.dataset.id}/resolve`, {method:'PATCH'});
+            if (res.ok) loadFlags();
+          });
+        });
+      } catch { if (loading) loading.textContent = 'Failed to load flags.'; }
+    }
+    loadFlags();
+
+    // Student list
+    async function loadStudents() {
+      const loading = document.getElementById('students-loading');
+      const wrap    = document.getElementById('students-wrap');
+      const empty   = document.getElementById('students-empty');
+      try {
+        const res    = await fetch('/api/admin/students');
+        allStudents  = await res.json();
+        if (loading) loading.style.display = 'none';
+        renderStudents(allStudents);
+        if (allStudents.length === 0) { if (empty) empty.style.display = 'block'; return; }
+        if (wrap) wrap.style.display = 'block';
+      } catch { if (loading) loading.textContent = 'Failed to load students.'; }
+    }
+
+    function renderStudents(list) {
+      const wrap  = document.getElementById('students-wrap');
+      const empty = document.getElementById('students-empty');
+      studentsBody.innerHTML = '';
+      if (list.length === 0) { if (empty) empty.style.display = 'block'; if (wrap) wrap.style.display = 'none'; return; }
+      if (wrap) wrap.style.display = 'block'; if (empty) empty.style.display = 'none';
+      list.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${s.full_name||'—'}</td>
+          <td>${s.student_number||'—'}</td>
+          <td>${s.email||'—'}</td>
+          <td>${s.consent_given===1?'<span class="badge" style="background:#2ecc71;color:white">Given</span>':s.consent_given===0?'<span class="badge" style="background:#e74c3c;color:white">Declined</span>':'<span class="badge">Pending</span>'}</td>
+          <td>${s.appt_count}</td>
+          <td>${s.flag_count>0?`<span class="badge badge-urgency-crisis">${s.flag_count} flag${s.flag_count>1?'s':''}</span>`:'—'}</td>
+          <td><button class="btn btn-outline btn-view-student" style="padding:4px 12px;font-size:.82em" data-id="${s.id}" data-name="${(s.full_name||s.email||'').replace(/"/g,'&quot;')}" data-info="${(s.student_number||'').replace(/"/g,'&quot;')} · ${(s.email||'').replace(/"/g,'&quot;')}">View Wellness</button></td>`;
+        studentsBody.appendChild(tr);
+      });
+      studentsBody.querySelectorAll('.btn-view-student').forEach(btn => {
+        btn.addEventListener('click', () => openStudentDetail(parseInt(btn.dataset.id), btn.dataset.name, btn.dataset.info));
+      });
+    }
+
+    // Search
+    document.getElementById('student-search').addEventListener('input', function() {
+      const q = this.value.toLowerCase();
+      renderStudents(allStudents.filter(s =>
+        (s.full_name||'').toLowerCase().includes(q) ||
+        (s.email||'').toLowerCase().includes(q) ||
+        (s.student_number||'').toLowerCase().includes(q)
+      ));
+    });
+    document.getElementById('btn-refresh-students').addEventListener('click', loadStudents);
+    loadStudents();
+
+    // Detail panel
+    const detailPanel   = document.getElementById('wellness-detail');
+    const detailOverlay = document.getElementById('detail-overlay');
+
+    async function openStudentDetail(id, name, info) {
+      activeStudentId = id;
+      document.getElementById('detail-student-name').textContent = name;
+      document.getElementById('detail-student-info').textContent = info;
+      document.getElementById('detail-mood-chart').innerHTML = '';
+      document.getElementById('detail-mood-empty').style.display = 'none';
+      document.getElementById('detail-survey-table').style.display = 'none';
+      document.getElementById('detail-survey-empty').style.display = 'none';
+      document.getElementById('detail-flags-list').innerHTML = '';
+      document.getElementById('detail-flags-empty').style.display = 'none';
+      document.getElementById('flag-msg').textContent = '';
+      document.getElementById('outcome-msg').textContent = '';
+
+      // Load student appointments into outcome selector
+      const apptSel = document.getElementById('outcome-appt-select');
+      apptSel.innerHTML = '<option value="">— select appointment —</option>';
+      try {
+        const res   = await fetch('/api/admin/appointments');
+        const appts = await res.json();
+        appts.filter(a => a.student_name === name || true).forEach(a => {
+          // We match by approximate name — ideally use student_id but API returns all
+        });
+        // Reload student-specific appointments via admin endpoint, filtered by name match
+        const mine = appts.filter(a => {
+          const startDt = new Date(a.slot_start);
+          return a.student_name === name;
+        });
+        mine.forEach(a => {
+          const opt = document.createElement('option');
+          opt.value = a.id;
+          opt.textContent = `${new Date(a.slot_start).toLocaleString()} — ${a.status}`;
+          apptSel.appendChild(opt);
+        });
+      } catch {}
+
+      // Load wellness data
+      try {
+        const res = await fetch(`/api/admin/student-wellness/${id}`);
+        if (!res.ok) {
+          const json = await res.json();
+          document.getElementById('detail-mood-empty').textContent = json.error || 'Cannot load wellness data.';
+          document.getElementById('detail-mood-empty').style.display = 'block';
+        } else {
+          const d = await res.json();
+          // Mood chart
+          if (d.moods.length === 0) {
+            document.getElementById('detail-mood-empty').style.display = 'block';
+          } else {
+            const chart = document.getElementById('detail-mood-chart');
+            [...d.moods].reverse().slice(-14).forEach(m => {
+              const bar = document.createElement('div');
+              bar.className = 'mood-bar';
+              bar.title = `${new Date(m.logged_at).toLocaleDateString()} — ${m.score}/10${m.note?' — '+m.note:''}`;
+              bar.style.height = (m.score * 10) + '%';
+              bar.style.background = m.score >= 7 ? '#2ecc71' : m.score >= 4 ? '#f39c12' : '#e74c3c';
+              chart.appendChild(bar);
+            });
+          }
+          // Surveys
+          if (d.surveys.length === 0) {
+            document.getElementById('detail-survey-empty').style.display = 'block';
+          } else {
+            const tbl = document.getElementById('detail-survey-table');
+            const tbody2 = document.getElementById('detail-survey-body');
+            tbl.style.display = 'table';
+            tbody2.innerHTML = '';
+            d.surveys.forEach(s => {
+              const pct = Math.round((s.score / 25) * 100);
+              const level = pct >= 70 ? 'High concern' : pct >= 40 ? 'Moderate' : 'Low concern';
+              const color = pct >= 70 ? '#e74c3c' : pct >= 40 ? '#f39c12' : '#2ecc71';
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${new Date(s.submitted_at).toLocaleDateString()}</td><td>${s.survey_type}</td><td>${s.score}/25</td><td style="color:${color};font-weight:700">${level}</td>`;
+              tbody2.appendChild(tr);
+            });
+          }
+          // Flags
+          if (d.flags.length === 0) {
+            document.getElementById('detail-flags-empty').style.display = 'block';
+          } else {
+            const fl = document.getElementById('detail-flags-list');
+            fl.innerHTML = d.flags.map(f =>
+              `<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:.85em">
+                <span class="badge ${f.resolved?'':'badge-urgency-crisis'}">${f.resolved?'Resolved':'Active'}</span>
+                <span style="margin-left:8px">${f.reason}</span>
+                <span style="float:right;color:#aaa">${new Date(f.flagged_at).toLocaleDateString()}</span>
+              </div>`
+            ).join('');
+          }
+        }
+      } catch {}
+
+      detailPanel.style.display = 'block';
+      detailOverlay.style.display = 'block';
+    }
+
+    function closeDetail() {
+      detailPanel.style.display = 'none';
+      detailOverlay.style.display = 'none';
+      activeStudentId = null;
+    }
+    document.getElementById('btn-close-detail').addEventListener('click', closeDetail);
+    detailOverlay.addEventListener('click', closeDetail);
+
+    // Flag student
+    document.getElementById('btn-flag-student').addEventListener('click', async () => {
+      const msg    = document.getElementById('flag-msg');
+      const reason = document.getElementById('flag-reason').value.trim();
+      if (!reason) { showMsg(msg, 'Reason is required', 'error'); return; }
+      if (!activeStudentId) return;
+      const res  = await fetch('/api/urgent-flags', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({student_id: activeStudentId, reason})
+      });
+      const json = await res.json();
+      if (res.ok) { showMsg(msg, json.message, 'success'); document.getElementById('flag-reason').value = ''; loadFlags(); }
+      else showMsg(msg, json.error || 'Failed', 'error');
+    });
+
+    // Toggle recurring field
+    document.getElementById('outcome-session-type').addEventListener('change', function() {
+      document.getElementById('outcome-recur-wrap').style.display = this.value === 'recurring' ? 'block' : 'none';
+    });
+
+    // Save session outcome
+    document.getElementById('btn-save-outcome').addEventListener('click', async () => {
+      const msg      = document.getElementById('outcome-msg');
+      const apptId   = document.getElementById('outcome-appt-select').value;
+      const summary  = document.getElementById('outcome-summary').value.trim();
+      const goals    = document.getElementById('outcome-goals').value.trim();
+      const followUp = document.getElementById('outcome-followup').value;
+      const sesType  = document.getElementById('outcome-session-type').value;
+      const recurDays= document.getElementById('outcome-recur-days').value;
+      if (!apptId) { showMsg(msg, 'Please select an appointment', 'error'); return; }
+      const res  = await fetch('/api/session-outcomes', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          appointment_id: parseInt(apptId),
+          summary, goals,
+          follow_up_date: followUp ? followUp.replace('T',' ') : null,
+          next_session_type: sesType,
+          recur_days: sesType === 'recurring' && recurDays ? parseInt(recurDays) : null
+        })
+      });
+      const json = await res.json();
+      if (res.ok) showMsg(msg, json.message, 'success');
+      else showMsg(msg, json.error || 'Failed to save outcome', 'error');
+    });
+  }
+
+  /* ── Admin: anonymous requests panel ── */
+  const btnShowAnon = document.getElementById('btn-show-anon');
+  if (btnShowAnon) {
+    const section = document.getElementById('anon-requests-section');
+    let loaded = false;
+    btnShowAnon.addEventListener('click', async () => {
+      section.style.display = section.style.display === 'none' ? 'block' : 'none';
+      if (!loaded && section.style.display === 'block') {
+        loaded = true;
+        const loading = document.getElementById('anon-req-loading');
+        const wrap    = document.getElementById('anon-req-wrap');
+        const tbody   = document.getElementById('anon-req-body');
+        const empty   = document.getElementById('anon-req-empty');
+        try {
+          const res  = await fetch('/api/anonymous-requests');
+          const rows = await res.json();
+          if (loading) loading.style.display = 'none';
+          if (rows.length === 0) { if (empty) empty.style.display = 'block'; return; }
+          if (wrap) wrap.style.display = 'block';
+          const urgColors = {low:'#95a5a6',normal:'#3498db',high:'#e67e22',crisis:'#e74c3c'};
+          rows.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td style="white-space:nowrap">${new Date(r.submitted_at).toLocaleString()}</td>
+              <td>${r.category.replace(/_/g,' ')}</td>
+              <td><span class="badge" style="background:${urgColors[r.urgency]||'#3498db'};color:white">${r.urgency}</span></td>
+              <td style="max-width:260px;word-break:break-word">${r.message.replace(/</g,'&lt;')}</td>
+              <td>
+                <select class="anon-status-sel" data-id="${r.id}" data-orig="${r.status}">
+                  ${['open','in_progress','resolved'].map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${s.replace('_',' ')}</option>`).join('')}
+                </select>
+              </td>
+              <td><input type="text" class="anon-resp-input" value="${(r.response||'').replace(/"/g,'&quot;')}" placeholder="Optional response…" style="width:140px;padding:4px;border:1px solid #ccc;border-radius:4px;font-size:.82em" data-id="${r.id}" /></td>
+              <td><button class="btn btn-anon-save" style="padding:4px 10px;font-size:.8em" data-id="${r.id}">Save</button></td>`;
+            tbody.appendChild(tr);
+          });
+          tbody.querySelectorAll('.btn-anon-save').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const id     = btn.dataset.id;
+              const status = tbody.querySelector(`.anon-status-sel[data-id="${id}"]`).value;
+              const resp   = tbody.querySelector(`.anon-resp-input[data-id="${id}"]`).value.trim();
+              const res    = await fetch(`/api/anonymous-requests/${id}/respond`, {
+                method: 'PATCH', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({status, response: resp})
+              });
+              if (res.ok) btn.textContent = '✓ Saved';
+              else alert('Failed to save');
+            });
+          });
+        } catch { if (loading) loading.textContent = 'Failed to load.'; }
+      }
+    });
   }
 
   updateNav();

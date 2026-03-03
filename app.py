@@ -157,6 +157,82 @@ def init_db():
                 booked_at      DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        # 1.4 Anonymous "Request Assistance" (no user identity stored)
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS anonymous_requests (
+                id           INTEGER  PRIMARY KEY AUTOINCREMENT,
+                category     TEXT     NOT NULL DEFAULT 'general',
+                message      TEXT     NOT NULL,
+                urgency      TEXT     NOT NULL DEFAULT 'normal',
+                status       TEXT     NOT NULL DEFAULT 'open',
+                response     TEXT,
+                submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        # 1.4 Peer support posts (opt-in anonymous sharing)
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS peer_posts (
+                id           INTEGER  PRIMARY KEY AUTOINCREMENT,
+                author_id    INTEGER  REFERENCES users(id),  -- NULL = anonymous
+                display_name TEXT     NOT NULL DEFAULT 'Anonymous',
+                content      TEXT     NOT NULL,
+                category     TEXT     NOT NULL DEFAULT 'general',
+                posted_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        # Peer support replies
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS peer_replies (
+                id           INTEGER  PRIMARY KEY AUTOINCREMENT,
+                post_id      INTEGER  NOT NULL REFERENCES peer_posts(id),
+                author_id    INTEGER  REFERENCES users(id),
+                display_name TEXT     NOT NULL DEFAULT 'Peer',
+                content      TEXT     NOT NULL,
+                posted_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        # 1.4 Wellness reminders (per-student, scheduled by student or counsellor)
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS reminders (
+                id           INTEGER  PRIMARY KEY AUTOINCREMENT,
+                user_id      INTEGER  NOT NULL REFERENCES users(id),
+                created_by   INTEGER  REFERENCES users(id),  -- NULL = self
+                title        TEXT     NOT NULL,
+                body         TEXT,
+                remind_at    DATETIME NOT NULL,
+                recur_days   INTEGER  DEFAULT NULL,  -- NULL = one-time; >0 = repeat every N days
+                active       INTEGER  NOT NULL DEFAULT 1,
+                triggered    INTEGER  NOT NULL DEFAULT 0,
+                created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        # 2.1 Session outcomes recorded by counsellor after each appointment
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS session_outcomes (
+                id              INTEGER  PRIMARY KEY AUTOINCREMENT,
+                appointment_id  INTEGER  NOT NULL UNIQUE REFERENCES appointments(id),
+                counsellor_id   INTEGER  NOT NULL REFERENCES users(id),
+                student_id      INTEGER  NOT NULL REFERENCES users(id),
+                summary         TEXT,
+                goals           TEXT,
+                follow_up_date  DATETIME,
+                next_session_type TEXT  DEFAULT 'one_time',  -- 'one_time'|'recurring'
+                recur_days      INTEGER DEFAULT NULL,
+                created_at      DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        # 2.1 Urgent flag for students
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS urgent_flags (
+                id            INTEGER  PRIMARY KEY AUTOINCREMENT,
+                student_id    INTEGER  NOT NULL REFERENCES users(id),
+                counsellor_id INTEGER  NOT NULL REFERENCES users(id),
+                reason        TEXT     NOT NULL,
+                resolved      INTEGER  NOT NULL DEFAULT 0,
+                flagged_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+                resolved_at   DATETIME
+            )
+        ''')
         db.commit()
 
 def seed_defaults():
@@ -885,6 +961,386 @@ def appointments():
 @role_required('admin', 'counsellor')
 def admin_appointments():
     return render_template('admin_appointments.html')
+
+@app.route('/support')
+@login_required
+def support():
+    return render_template('support.html')
+
+@app.route('/reminders')
+@login_required
+def reminders_page():
+    return render_template('reminders.html')
+
+@app.route('/admin/students')
+@role_required('admin', 'counsellor')
+def admin_students():
+    return render_template('counsellor_students.html')
+
+# ── 1.4 Anonymous Request Assistance API ─────────────────────────────────────
+
+@app.route('/api/anonymous-request', methods=['POST'])
+def api_anonymous_request():
+    data     = request.get_json() or {}
+    category = data.get('category', 'general').strip()
+    message  = data.get('message', '').strip()
+    urgency  = data.get('urgency', 'normal')
+    if not message:
+        return jsonify({'error': 'Message is required'}), 400
+    if len(message) > 2000:
+        return jsonify({'error': 'Message too long (max 2000 characters)'}), 400
+    if urgency not in ('low', 'normal', 'high', 'crisis'):
+        urgency = 'normal'
+    db = get_db()
+    db.execute(
+        'INSERT INTO anonymous_requests (category, message, urgency) VALUES (?,?,?)',
+        (category, message, urgency)
+    )
+    db.commit()
+    logger.info("Anonymous request submitted category=%s urgency=%s", category, urgency)
+    return jsonify({'ok': True, 'message': 'Your anonymous request has been received. A counsellor will attend to it.'})
+
+@app.route('/api/anonymous-requests', methods=['GET'])
+@role_required('admin', 'counsellor')
+def api_list_anonymous_requests():
+    rows = get_db().execute(
+        'SELECT id, category, message, urgency, status, response, submitted_at FROM anonymous_requests ORDER BY submitted_at DESC'
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route('/api/anonymous-requests/<int:req_id>/respond', methods=['PATCH'])
+@role_required('admin', 'counsellor')
+def api_respond_anonymous(req_id):
+    data     = request.get_json() or {}
+    status   = data.get('status', 'open')
+    response = data.get('response', '').strip()
+    if status not in ('open', 'in_progress', 'resolved'):
+        status = 'open'
+    db = get_db()
+    db.execute(
+        'UPDATE anonymous_requests SET status=?, response=? WHERE id=?',
+        (status, response, req_id)
+    )
+    db.commit()
+    return jsonify({'ok': True})
+
+# ── 1.4 Peer Support API ─────────────────────────────────────────────────────
+
+@app.route('/api/peer-posts', methods=['GET'])
+@login_required
+def api_peer_posts():
+    rows = get_db().execute('''
+        SELECT p.id, p.display_name, p.content, p.category, p.posted_at,
+               (SELECT COUNT(*) FROM peer_replies r WHERE r.post_id = p.id) AS reply_count
+        FROM peer_posts p
+        ORDER BY p.posted_at DESC LIMIT 50
+    ''').fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route('/api/peer-posts', methods=['POST'])
+@login_required
+def api_peer_post_create():
+    uid  = session['user']['id']
+    data = request.get_json() or {}
+    content      = data.get('content', '').strip()
+    category     = data.get('category', 'general').strip()
+    display_name = data.get('display_name', 'Anonymous').strip() or 'Anonymous'
+    if not content:
+        return jsonify({'error': 'Content is required'}), 400
+    if len(content) > 1000:
+        return jsonify({'error': 'Post too long (max 1000 characters)'}), 400
+    author_id = None if data.get('post_anonymously') else uid
+    db = get_db()
+    db.execute(
+        'INSERT INTO peer_posts (author_id, display_name, content, category) VALUES (?,?,?,?)',
+        (author_id, display_name, content, category)
+    )
+    db.commit()
+    return jsonify({'ok': True, 'message': 'Post shared to the peer support community.'})
+
+@app.route('/api/peer-posts/<int:post_id>/replies', methods=['GET'])
+@login_required
+def api_peer_replies(post_id):
+    rows = get_db().execute(
+        'SELECT display_name, content, posted_at FROM peer_replies WHERE post_id=? ORDER BY posted_at',
+        (post_id,)
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route('/api/peer-posts/<int:post_id>/replies', methods=['POST'])
+@login_required
+def api_peer_reply(post_id):
+    uid  = session['user']['id']
+    data = request.get_json() or {}
+    content      = data.get('content', '').strip()
+    display_name = data.get('display_name', 'Peer').strip() or 'Peer'
+    if not content:
+        return jsonify({'error': 'Reply cannot be empty'}), 400
+    author_id = None if data.get('post_anonymously') else uid
+    db = get_db()
+    db.execute(
+        'INSERT INTO peer_replies (post_id, author_id, display_name, content) VALUES (?,?,?,?)',
+        (post_id, author_id, display_name, content)
+    )
+    db.commit()
+    return jsonify({'ok': True})
+
+# ── 1.4 Reminders API ────────────────────────────────────────────────────────
+
+@app.route('/api/reminders', methods=['GET'])
+@login_required
+def api_reminders_get():
+    uid  = session['user']['id']
+    role = session['user'].get('role', 'student')
+    if role in ('admin', 'counsellor'):
+        # Counsellors see all reminders they created for students
+        rows = get_db().execute('''
+            SELECT r.id, r.title, r.body, r.remind_at, r.recur_days, r.active, r.triggered,
+                   u.full_name AS student_name, u.username AS student_username
+            FROM reminders r JOIN users u ON u.id = r.user_id
+            WHERE r.created_by = ?
+            ORDER BY r.remind_at
+        ''', (uid,)).fetchall()
+    else:
+        rows = get_db().execute(
+            'SELECT id, title, body, remind_at, recur_days, active, triggered FROM reminders WHERE user_id=? ORDER BY remind_at',
+            (uid,)
+        ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route('/api/reminders', methods=['POST'])
+@login_required
+def api_reminders_post():
+    uid  = session['user']['id']
+    data = request.get_json() or {}
+    title      = data.get('title', '').strip()
+    body       = data.get('body', '').strip()
+    remind_at  = data.get('remind_at', '').strip()
+    recur_days = data.get('recur_days')
+    target_uid = data.get('student_id') or uid   # counsellors can set for a student
+    role       = session['user'].get('role', 'student')
+
+    if not title:
+        return jsonify({'error': 'Title is required'}), 400
+    if not remind_at:
+        return jsonify({'error': 'remind_at is required'}), 400
+    try:
+        remind_dt = datetime.strptime(remind_at, '%Y-%m-%d %H:%M')
+    except ValueError:
+        return jsonify({'error': 'remind_at must be YYYY-MM-DD HH:MM'}), 400
+    if remind_dt <= datetime.now():
+        return jsonify({'error': 'Reminder time must be in the future'}), 400
+    if recur_days is not None:
+        recur_days = int(recur_days) if str(recur_days).isdigit() and int(recur_days) > 0 else None
+
+    # Only admin/counsellor can create reminders for other users
+    if role not in ('admin', 'counsellor'):
+        target_uid = uid
+    created_by = uid if target_uid != uid else None
+
+    db = get_db()
+    db.execute(
+        'INSERT INTO reminders (user_id, created_by, title, body, remind_at, recur_days) VALUES (?,?,?,?,?,?)',
+        (target_uid, created_by, title, body, remind_dt.strftime('%Y-%m-%d %H:%M:%S'), recur_days)
+    )
+    db.commit()
+    logger.info("Reminder created for user_id=%s by user_id=%s", target_uid, uid)
+    return jsonify({'ok': True, 'message': 'Reminder set successfully.'})
+
+@app.route('/api/reminders/<int:rem_id>', methods=['DELETE'])
+@login_required
+def api_reminders_delete(rem_id):
+    uid = session['user']['id']
+    db  = get_db()
+    row = db.execute('SELECT user_id, created_by FROM reminders WHERE id=?', (rem_id,)).fetchone()
+    if not row:
+        return jsonify({'error': 'Not found'}), 404
+    if row['user_id'] != uid and row['created_by'] != uid:
+        return jsonify({'error': 'Forbidden'}), 403
+    db.execute('DELETE FROM reminders WHERE id=?', (rem_id,))
+    db.commit()
+    return jsonify({'ok': True})
+
+@app.route('/api/reminders/due', methods=['GET'])
+@login_required
+def api_reminders_due():
+    """Return reminders that are due within the next 24h for the current user (for in-app notifications)."""
+    uid = session['user']['id']
+    now = datetime.now()
+    soon = (now + timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S')
+    now_str = now.strftime('%Y-%m-%d %H:%M:%S')
+    rows = get_db().execute('''
+        SELECT id, title, body, remind_at, recur_days
+        FROM reminders
+        WHERE user_id=? AND active=1 AND remind_at BETWEEN ? AND ?
+    ''', (uid, now_str, soon)).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+# ── 2.1 Session Outcomes API ─────────────────────────────────────────────────
+
+@app.route('/api/session-outcomes', methods=['POST'])
+@role_required('admin', 'counsellor')
+def api_session_outcome_create():
+    data          = request.get_json() or {}
+    appointment_id   = data.get('appointment_id')
+    summary          = data.get('summary', '').strip()
+    goals            = data.get('goals', '').strip()
+    follow_up_date   = data.get('follow_up_date', '').strip() or None
+    next_session_type= data.get('next_session_type', 'one_time')
+    recur_days       = data.get('recur_days')
+
+    if not appointment_id:
+        return jsonify({'error': 'appointment_id required'}), 400
+
+    db   = get_db()
+    appt = db.execute('SELECT * FROM appointments WHERE id=?', (appointment_id,)).fetchone()
+    if not appt:
+        return jsonify({'error': 'Appointment not found'}), 404
+
+    counsellor_id = session['user']['id']
+    student_id    = appt['student_id']
+
+    if recur_days is not None:
+        recur_days = int(recur_days) if str(recur_days).isdigit() and int(recur_days) > 0 else None
+
+    try:
+        db.execute('''
+            INSERT INTO session_outcomes
+              (appointment_id, counsellor_id, student_id, summary, goals, follow_up_date, next_session_type, recur_days)
+            VALUES (?,?,?,?,?,?,?,?)
+        ''', (appointment_id, counsellor_id, student_id, summary, goals, follow_up_date, next_session_type, recur_days))
+    except Exception:
+        # Update if already exists
+        db.execute('''
+            UPDATE session_outcomes
+            SET summary=?, goals=?, follow_up_date=?, next_session_type=?, recur_days=?
+            WHERE appointment_id=?
+        ''', (summary, goals, follow_up_date, next_session_type, recur_days, appointment_id))
+
+    # If recurring, auto-create a reminder for the student
+    if recur_days and recur_days > 0:
+        from datetime import timedelta as _td
+        next_remind = datetime.now() + _td(days=recur_days)
+        db.execute(
+            'INSERT INTO reminders (user_id, created_by, title, body, remind_at, recur_days) VALUES (?,?,?,?,?,?)',
+            (student_id, counsellor_id, 'Recurring Session Reminder',
+             f'Your next session with your counsellor is due. Please book a slot.',
+             next_remind.strftime('%Y-%m-%d %H:%M:%S'), recur_days)
+        )
+
+    db.commit()
+    logger.info("Session outcome recorded for appointment_id=%s by counsellor_id=%s", appointment_id, counsellor_id)
+    return jsonify({'ok': True, 'message': 'Session outcome recorded.'})
+
+@app.route('/api/session-outcomes/<int:appt_id>', methods=['GET'])
+@role_required('admin', 'counsellor')
+def api_session_outcome_get(appt_id):
+    row = get_db().execute(
+        'SELECT * FROM session_outcomes WHERE appointment_id=?', (appt_id,)
+    ).fetchone()
+    return jsonify(dict(row) if row else {})
+
+# ── 2.1 Urgent Flag API ──────────────────────────────────────────────────────
+
+@app.route('/api/urgent-flags', methods=['POST'])
+@role_required('admin', 'counsellor')
+def api_flag_student():
+    data       = request.get_json() or {}
+    student_id = data.get('student_id')
+    reason     = data.get('reason', '').strip()
+    if not student_id or not reason:
+        return jsonify({'error': 'student_id and reason are required'}), 400
+    db = get_db()
+    student = db.execute('SELECT id FROM users WHERE id=?', (student_id,)).fetchone()
+    if not student:
+        return jsonify({'error': 'Student not found'}), 404
+    db.execute(
+        'INSERT INTO urgent_flags (student_id, counsellor_id, reason) VALUES (?,?,?)',
+        (student_id, session['user']['id'], reason)
+    )
+    # Also create a high-urgency reminder for the counsellor themselves
+    db.execute(
+        'INSERT INTO reminders (user_id, created_by, title, body, remind_at) VALUES (?,?,?,?,?)',
+        (session['user']['id'], session['user']['id'],
+         '⚠️ Urgent Student Follow-up Required',
+         f'Student ID {student_id} was flagged: {reason}',
+         (datetime.now() + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S'))
+    )
+    db.commit()
+    logger.info("Student %s flagged urgent by counsellor %s", student_id, session['user']['id'])
+    return jsonify({'ok': True, 'message': 'Student flagged for urgent attention.'})
+
+@app.route('/api/urgent-flags', methods=['GET'])
+@role_required('admin', 'counsellor')
+def api_urgent_flags_list():
+    rows = get_db().execute('''
+        SELECT f.id, f.reason, f.resolved, f.flagged_at, f.resolved_at,
+               u.full_name AS student_name, u.student_number, u.email AS student_email,
+               cu.full_name AS counsellor_name
+        FROM urgent_flags f
+        JOIN users u  ON u.id  = f.student_id
+        JOIN users cu ON cu.id = f.counsellor_id
+        ORDER BY f.resolved ASC, f.flagged_at DESC
+    ''').fetchall()
+    return jsonify([dict(r) for r in rows])
+
+@app.route('/api/urgent-flags/<int:flag_id>/resolve', methods=['PATCH'])
+@role_required('admin', 'counsellor')
+def api_resolve_flag(flag_id):
+    db = get_db()
+    db.execute(
+        "UPDATE urgent_flags SET resolved=1, resolved_at=? WHERE id=?",
+        (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), flag_id)
+    )
+    db.commit()
+    return jsonify({'ok': True})
+
+# ── 2.1 Counsellor: View Student Wellness Logs ───────────────────────────────
+
+@app.route('/api/admin/student-wellness/<int:student_id>', methods=['GET'])
+@role_required('admin', 'counsellor')
+def api_student_wellness(student_id):
+    """Return mood + survey history for a student (consent must be given)."""
+    db  = get_db()
+    student = db.execute(
+        'SELECT id, full_name, student_number, email, consent_given FROM users WHERE id=?',
+        (student_id,)
+    ).fetchone()
+    if not student:
+        return jsonify({'error': 'Student not found'}), 404
+    if student['consent_given'] != 1:
+        return jsonify({'error': 'Student has not granted consent to view wellness data'}), 403
+
+    moods = [dict(r) for r in db.execute(
+        'SELECT score, note, logged_at FROM mood_entries WHERE user_id=? ORDER BY logged_at DESC LIMIT 30',
+        (student_id,)
+    ).fetchall()]
+    surveys = [dict(r) for r in db.execute(
+        'SELECT survey_type, score, submitted_at FROM survey_responses WHERE user_id=? ORDER BY submitted_at DESC LIMIT 20',
+        (student_id,)
+    ).fetchall()]
+    flags = [dict(r) for r in db.execute(
+        'SELECT reason, resolved, flagged_at FROM urgent_flags WHERE student_id=? ORDER BY flagged_at DESC',
+        (student_id,)
+    ).fetchall()]
+    return jsonify({'student': dict(student), 'moods': moods, 'surveys': surveys, 'flags': flags})
+
+@app.route('/api/admin/students', methods=['GET'])
+@role_required('admin', 'counsellor')
+def api_admin_students():
+    """List all students with consent + appointment counts."""
+    rows = get_db().execute('''
+        SELECT u.id, u.full_name, u.student_number, u.email, u.consent_given,
+               COUNT(DISTINCT a.id) AS appt_count,
+               COUNT(DISTINCT f.id) AS flag_count
+        FROM users u
+        LEFT JOIN appointments a ON a.student_id = u.id
+        LEFT JOIN urgent_flags f ON f.student_id = u.id AND f.resolved = 0
+        WHERE u.role = 'student'
+        GROUP BY u.id
+        ORDER BY flag_count DESC, u.full_name
+    ''').fetchall()
+    return jsonify([dict(r) for r in rows])
 
 # ── Error handlers ────────────────────────────────────────────────────────────
 
