@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:540px">
+  <h2>&#128172; Request Counselling</h2>
+  <p style="font-size:.9em;color:#666">All requests are confidential. A qualified counsellor will contact you.</p>
+
+  <form id="counselling-form">
+    <label>Reason for Requesting Counselling</label>
+    <select name="reason" required>
+      <option value="">-- Please select --</option>
+      <option value="academic_stress">Academic Stress</option>
+      <option value="anxiety_depression">Anxiety / Depression</option>
+      <option value="personal_relationship">Personal / Relationship Issues</option>
+      <option value="financial_stress">Financial Stress</option>
+      <option value="substance_use">Substance Use Concerns</option>
+      <option value="trauma">Trauma or Grief</option>
+      <option value="crisis">Crisis / Immediate Help Needed</option>
+      <option value="other">Other</option>
+    </select>
+
+    <label>Urgency Level</label>
+    <select name="urgency" required>
+      <option value="low">Low — Within the next few weeks</option>
+      <option value="normal" selected>Normal — Within the next few days</option>
+      <option value="high">High — As soon as possible</option>
+      <option value="crisis">Crisis — I need help today</option>
+    </select>
+
+    <label>Additional Message <span style="font-weight:400;color:#888">(optional)</span></label>
+    <textarea name="message" rows="4" style="width:100%;padding:10px;margin-top:4px;border:1px solid #ccc;border-radius:6px;font-size:1em;resize:vertical" placeholder="Briefly describe what you are experiencing..."></textarea>
+
+    <div class="popia-notice" style="margin-top:16px;font-size:.85em">
+      &#128274; <strong>Confidentiality notice:</strong> Your request and any information you share will be treated as strictly confidential and will only be accessed by authorised counselling staff.
+    </div>
+
+    <button type="submit">Submit Request</button>
+  </form>
+  <div id="counselling-msg" class="msg"></div>
+</div>
+{% endblock %}

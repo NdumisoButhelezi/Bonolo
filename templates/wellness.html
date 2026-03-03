@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:700px;width:100%">
+
+  <!-- Mood Logger -->
+  <div class="card" style="margin-bottom:20px">
+    <h2>&#127774; Mood Tracker</h2>
+    <p style="color:#666;font-size:.9em">How are you feeling today? (1 = very low &mdash; 10 = excellent)</p>
+    <div id="mood-buttons" class="mood-grid"></div>
+    <textarea id="mood-note" placeholder="Optional note about today…" rows="2"
+      style="width:100%;margin-top:12px;padding:10px;border:1px solid #ccc;border-radius:6px;font-size:.95em;resize:vertical"></textarea>
+    <button id="btn-log-mood" class="btn" style="margin-top:10px">Save Mood Entry</button>
+    <div id="mood-msg" class="msg" style="margin-top:8px"></div>
+  </div>
+
+  <!-- Mood History -->
+  <div class="card" style="margin-bottom:20px">
+    <h3>&#128200; Mood History (last 30 entries)</h3>
+    <div id="mood-history-loading" style="color:#888">Loading…</div>
+    <div id="mood-chart-wrap" style="display:none">
+      <div id="mood-chart" class="mood-chart"></div>
+      <div id="mood-history-list" style="margin-top:16px;font-size:.85em;color:#555"></div>
+    </div>
+    <p id="mood-history-empty" style="display:none;color:#888">No mood entries yet.</p>
+  </div>
+
+  <!-- Survey -->
+  <div class="card" style="margin-bottom:20px">
+    <h2>&#128203; Mental Health Survey</h2>
+    <p style="color:#666;font-size:.9em">Complete a structured survey. Each question is rated 1 (strongly disagree) to 5 (strongly agree).</p>
+    <label style="margin-top:0">Select Survey</label>
+    <select id="survey-type-select">
+      <option value="">— Choose a survey —</option>
+      <option value="stress">Stress</option>
+      <option value="anxiety">Anxiety</option>
+      <option value="sleep">Sleep Quality</option>
+      <option value="academic">Academic Pressure</option>
+    </select>
+    <div id="survey-questions" style="margin-top:16px"></div>
+    <button id="btn-submit-survey" class="btn" style="display:none;margin-top:12px">Submit Survey</button>
+    <div id="survey-msg" class="msg" style="margin-top:8px"></div>
+  </div>
+
+  <!-- Survey History -->
+  <div class="card">
+    <h3>&#128202; Survey History</h3>
+    <div id="survey-history-loading" style="color:#888">Loading…</div>
+    <table class="data-table" id="survey-history-table" style="display:none">
+      <thead><tr><th>Date</th><th>Survey</th><th>Score</th><th>Interpretation</th></tr></thead>
+      <tbody id="survey-history-body"></tbody>
+    </table>
+    <p id="survey-history-empty" style="display:none;color:#888">No surveys completed yet.</p>
+  </div>
+
+</div>
+{% endblock %}

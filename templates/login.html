@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+  <h2>Welcome Back</h2>
+  <form id="login-form" autocomplete="off">
+    <label>Username or Email</label>
+    <input name="username" placeholder="Enter your username or email" required />
+    <label>Password</label>
+    <input name="password" type="password" required />
+    <button type="submit">Log in</button>
+  </form>
+  <div id="login-msg" class="msg"></div>
+  <p style="margin-top:16px;font-size:.9em">Don't have an account? <a href="/register">Register</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:560px">
+  <h2>My Dashboard</h2>
+  <div class="user-info">
+    <p id="whoami">Loading&hellip;</p>
+    <p>Role: <span id="role-badge" class="badge"></span>
+       &nbsp; Consent: <span id="consent-badge" class="badge"></span>
+    </p>
+  </div>
+
+  <!-- Wellness section: only shown when consent is granted -->
+  <div id="wellness-section" style="display:none">
+    <h3>&#127774; Wellness Tracker</h3>
+    <p>Your wellness data is being tracked in accordance with your consent. You can revoke consent at any time below.</p>
+    <a href="/wellness" class="btn">Open Wellness Tracker</a>
+    &nbsp;
+    <button id="btn-revoke" class="btn btn-outline btn-danger">Revoke Consent</button>
+  </div>
+
+  <!-- Shown when consent was declined -->
+  <div id="no-consent-section" style="display:none">
+    <div class="popia-notice">
+      <strong>&#128274; Wellness tracking is off.</strong>
+      <p>You declined wellness data tracking. You can still request counselling at any time, or change your decision below.</p>
+      <button id="btn-grant" class="btn">Enable Wellness Tracking</button>
+    </div>
+  </div>
+
+  <!-- Shown when consent not yet given -->
+  <div id="no-decision-section" style="display:none">
+    <div class="popia-notice">
+      <strong>&#9888;&#65039; Consent pending.</strong>
+      <p>You have not yet made a consent decision. Please review the POPIA notice to continue.</p>
+      <a href="/consent" class="btn">Review Consent</a>
+    </div>
+  </div>
+
+  <hr style="margin:20px 0" />
+  <h3>&#128172; Counselling</h3>
+  <p>Request a session with a counsellor &mdash; available regardless of your consent status.</p>
+  <a href="/counselling" class="btn">Request Counselling</a>
+  &nbsp;
+  <a href="/appointments" class="btn btn-outline">Book an Appointment</a>
+
+  <div id="admin-link-hint"></div>
+</div>
+{% endblock %}

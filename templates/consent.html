@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:600px">
+  <h2>&#128274; Privacy & Wellness Consent</h2>
+  <p style="font-size:.9em;color:#666">Please read this notice carefully before making your decision.</p>
+
+  <div class="popia-notice">
+    <h3 style="margin-top:0">POPIA Consent Notice</h3>
+    <p>In terms of the <strong>Protection of Personal Information Act (POPIA), Act 4 of 2013</strong>, we are required to obtain your informed consent before collecting, storing, or processing your personal wellness data.</p>
+
+    <h4>What data we collect (if consent is given):</h4>
+    <ul>
+      <li>Mental and emotional wellness check-in responses</li>
+      <li>Mood and stress level indicators over time</li>
+      <li>Engagement patterns with wellness resources</li>
+    </ul>
+
+    <h4>How your data is used:</h4>
+    <ul>
+      <li>To provide personalised wellness support and resources</li>
+      <li>To generate anonymised aggregated reports for the institution</li>
+      <li>Data is <strong>never sold</strong> or shared with third parties outside the institution</li>
+    </ul>
+
+    <h4>Your rights under POPIA:</h4>
+    <ul>
+      <li>You may <strong>withdraw consent at any time</strong> from your dashboard</li>
+      <li>You may request access to, correction of, or deletion of your data</li>
+      <li>Refusing consent will <strong>not</strong> affect your ability to access counselling services</li>
+      <li>Contact our Information Officer at <a href="mailto:privacy@bonolo.ac.za">privacy@bonolo.ac.za</a> for data queries</li>
+    </ul>
+
+    <p style="font-size:.85em;color:#888;border-top:1px solid #ddd;padding-top:10px;margin-bottom:0">
+      By clicking <strong>"I Consent"</strong> you confirm you have read and understood this notice and voluntarily agree to the collection and processing of your wellness data as described above.
+    </p>
+  </div>
+
+  <div id="consent-msg" class="msg"></div>
+
+  <div style="display:flex;gap:12px;margin-top:20px">
+    <button id="btn-grant-consent" class="btn" style="flex:1">&#10003; I Consent to Wellness Tracking</button>
+    <button id="btn-decline-consent" class="btn btn-outline" style="flex:1">&#10005; Decline &mdash; Counselling Only</button>
+  </div>
+</div>
+{% endblock %}

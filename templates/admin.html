@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:900px;width:100%">
+  <h2>&#9881;&#65039; Admin Panel</h2>
+  <p>Logged in as: <span id="whoami"></span> &nbsp;<span class="badge badge-admin">admin</span></p>
+  <p><a href="/admin/appointments" class="btn btn-outline" style="margin:0 0 4px">&#128467;&#65039; Manage Appointments</a></p>
+
+  <h3>&#128172; Counselling Requests</h3>
+  <div id="requests-loading" style="color:#888">Loading requests&hellip;</div>
+  <div id="requests-table-wrap" style="display:none;overflow-x:auto">
+    <table id="requests-table" class="data-table">
+      <thead>
+        <tr>
+          <th>Submitted</th>
+          <th>Student</th>
+          <th>Student #</th>
+          <th>Email</th>
+          <th>Reason</th>
+          <th>Urgency</th>
+          <th>Status</th>
+          <th>Consent</th>
+          <th>Message</th>
+        </tr>
+      </thead>
+      <tbody id="requests-body"></tbody>
+    </table>
+  </div>
+  <div id="requests-empty" style="display:none;color:#888">No counselling requests yet.</div>
+</div>
+{% endblock %}
+

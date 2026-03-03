@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bonolo App</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <nav class="nav">
+    <a href="/">Home</a>
+    <a href="/dashboard" id="nav-dashboard" style="display:none">Dashboard</a>
+    <a href="/wellness" id="nav-wellness" style="display:none">Wellness</a>
+    <a href="/appointments" id="nav-appointments" style="display:none">Appointments</a>
+    <a href="/my-data" id="nav-mydata" style="display:none">My Data</a>
+    <a href="/admin" id="nav-admin" style="display:none">Admin</a>
+    <a href="/register" id="nav-register">Register</a>
+    <a href="/login" id="nav-login">Log in</a>
+    <button id="btn-logout" style="display:none">Log out</button>
+  </nav>
+
+  <main class="main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div style="position:fixed;top:60px;right:20px;z-index:999">
+        {% for cat, msg in messages %}
+          <div class="msg {{ cat }}">{{ msg }}</div>
+        {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/auth.js"></script>
+</body>
+</html>

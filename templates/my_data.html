@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:640px">
+  <h2>&#128101; My Personal Data</h2>
+  <p style="font-size:.9em;color:#666">
+    In accordance with the <strong>Protection of Personal Information Act (POPIA)</strong>, you have the right
+    to view all data we hold about you and to request its permanent deletion.
+  </p>
+
+  <div id="data-loading" style="color:#888">Loading your data&hellip;</div>
+  <div id="data-content" style="display:none">
+
+    <h3>Profile</h3>
+    <table class="data-table" id="profile-table">
+      <tbody></tbody>
+    </table>
+
+    <h3 style="margin-top:24px">Consent History</h3>
+    <div id="consent-history-wrap">
+      <table class="data-table" id="consent-history-table">
+        <thead><tr><th>Action</th><th>Date</th><th>IP Address</th></tr></thead>
+        <tbody id="consent-history-body"></tbody>
+      </table>
+    </div>
+    <p id="consent-history-empty" style="display:none;color:#888">No consent changes recorded.</p>
+
+    <h3 style="margin-top:24px">Counselling Requests</h3>
+    <div id="counselling-history-wrap">
+      <table class="data-table" id="counselling-history-table">
+        <thead><tr><th>Submitted</th><th>Reason</th><th>Urgency</th><th>Status</th></tr></thead>
+        <tbody id="counselling-history-body"></tbody>
+      </table>
+    </div>
+    <p id="counselling-history-empty" style="display:none;color:#888">No counselling requests found.</p>
+
+    <hr style="margin:28px 0" />
+
+    <div class="popia-notice" style="border-color:#f5c6cb;background:#fff5f5">
+      <h4 style="color:#c0392b;margin-top:0">&#128465;&#65039; Request Account & Data Deletion</h4>
+      <p>Deleting your account will <strong>permanently remove</strong> all your personal information, consent records, and counselling history from our system. This action <strong>cannot be undone</strong>.</p>
+      <button id="btn-delete-account" class="btn btn-danger">Delete My Account &amp; All Data</button>
+    </div>
+    <div id="delete-msg" class="msg" style="margin-top:12px"></div>
+
+  </div>
+</div>
+{% endblock %}

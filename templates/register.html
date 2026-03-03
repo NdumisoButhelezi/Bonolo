@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card" style="max-width:520px">
+  <h2>Student Registration</h2>
+  <p style="font-size:.9em;color:#666;margin-top:0">Create your Bonolo student account. You will be asked to provide consent for wellness tracking after registration.</p>
+  <form id="register-form" autocomplete="off">
+    <label>Full Name</label>
+    <input name="full_name" placeholder="e.g. Bonolo Mtyotywa" required />
+
+    <label>Student Number</label>
+    <input name="student_number" placeholder="e.g. 202412345" required />
+
+    <label>Email Address</label>
+    <input name="email" type="email" placeholder="your@university.ac.za" required />
+
+    <label>Username</label>
+    <input name="username" autocomplete="off" required />
+
+    <label>Password</label>
+    <input name="password" type="password" id="password" required />
+    <div id="pw-strength"></div>
+    <div id="pw-hint">At least 8 characters including a number</div>
+
+    <button type="submit">Register &rarr;</button>
+  </form>
+  <div id="register-msg" class="msg"></div>
+  <p style="margin-top:16px;font-size:.9em">Already have an account? <a href="/login">Log in</a></p>
+</div>
+{% endblock %}

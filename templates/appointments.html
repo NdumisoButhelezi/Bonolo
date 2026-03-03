@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:760px;width:100%">
+
+  <!-- Counsellor list -->
+  <div class="card" style="margin-bottom:20px">
+    <h2>&#128104;&#8205;&#9877;&#65039; Book a Session</h2>
+    <p style="color:#666;font-size:.9em">Select a counsellor, choose your preferred session type and pick an available slot.</p>
+
+    <div id="counsellors-loading" style="color:#888">Loading counsellors…</div>
+    <div id="counsellors-list" style="display:none;margin-top:12px"></div>
+
+    <div id="slot-picker" style="display:none;margin-top:20px">
+      <h3 style="margin-top:0">Available Slots</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <select id="filter-session-type" style="width:auto;padding:8px 12px">
+          <option value="">All session types</option>
+          <option value="online">Online</option>
+          <option value="in_person">In-Person</option>
+        </select>
+        <label style="margin:0;display:flex;align-items:center;gap:6px;font-size:.9em">
+          <input type="checkbox" id="chk-emergency" />
+          Mark as Emergency
+        </label>
+      </div>
+      <div id="slots-loading" style="color:#888">Loading slots…</div>
+      <div id="slots-grid" style="display:none"></div>
+      <p id="slots-empty" style="display:none;color:#888">No available slots for this counsellor.</p>
+    </div>
+
+    <div id="booking-msg" class="msg" style="margin-top:10px"></div>
+  </div>
+
+  <!-- My Appointments -->
+  <div class="card">
+    <h3>&#128467;&#65039; My Appointments</h3>
+    <div id="my-appts-loading" style="color:#888">Loading…</div>
+    <div id="my-appts-wrap" style="display:none">
+      <div id="my-appts-list"></div>
+    </div>
+    <p id="my-appts-empty" style="display:none;color:#888">You have no appointments yet.</p>
+  </div>
+
+</div>
+{% endblock %}

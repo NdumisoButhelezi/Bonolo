@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:960px;width:100%">
+  <h2>&#128467;&#65039; Appointment Management</h2>
+
+  <!-- Add slot form -->
+  <details style="margin-bottom:20px">
+    <summary style="cursor:pointer;font-weight:700;color:#764ba2">&#43; Add Availability Slot</summary>
+    <div style="padding:16px 0 0">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div>
+          <label style="margin-top:0">Start (date &amp; time)</label>
+          <input type="datetime-local" id="slot-start" style="width:auto" />
+        </div>
+        <div>
+          <label style="margin-top:0">End (date &amp; time)</label>
+          <input type="datetime-local" id="slot-end" style="width:auto" />
+        </div>
+        <div>
+          <label style="margin-top:0">Type</label>
+          <select id="slot-type" style="width:auto">
+            <option value="online">Online</option>
+            <option value="in_person">In-Person</option>
+          </select>
+        </div>
+        <button id="btn-add-slot" class="btn" style="margin:0">Add Slot</button>
+      </div>
+      <div id="slot-msg" class="msg" style="margin-top:8px"></div>
+    </div>
+  </details>
+
+  <!-- Appointments table -->
+  <h3 style="margin-top:0">All Appointments</h3>
+  <div id="admin-appts-loading" style="color:#888">Loading…</div>
+  <div id="admin-appts-wrap" style="display:none;overflow-x:auto">
+    <table class="data-table" id="admin-appts-table">
+      <thead>
+        <tr>
+          <th>Date/Time</th>
+          <th>Student</th>
+          <th>Student #</th>
+          <th>Counsellor</th>
+          <th>Type</th>
+          <th>Emergency</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="admin-appts-body"></tbody>
+    </table>
+  </div>
+  <p id="admin-appts-empty" style="display:none;color:#888">No appointments yet.</p>
+</div>
+{% endblock %}
